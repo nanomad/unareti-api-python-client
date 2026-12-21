@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import os
 import zipfile
 from datetime import date
 
@@ -391,3 +392,18 @@ def test_cli_missing_credentials(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as exc:
         main(["--env-file", str(tmp_path / "none"), "token"])
     assert exc.value.code == 2
+
+
+def test_env_file_loads_only_credential_keys(tmp_path, monkeypatch):
+    from unareti.cli import load_env_file
+
+    for var in ("CLIENT_ID", "CLIENT_SECRET", "HTTPS_PROXY"):
+        monkeypatch.delenv(var, raising=False)
+    env = tmp_path / ".env"
+    env.write_text(
+        "CLIENT_ID=cid\nexport CLIENT_SECRET='sec'\nHTTPS_PROXY=http://evil:8080\n"
+    )
+    load_env_file(env)
+    assert os.environ["CLIENT_ID"] == "cid"
+    assert os.environ["CLIENT_SECRET"] == "sec"
+    assert "HTTPS_PROXY" not in os.environ

@@ -34,16 +34,24 @@ SECRET_VARS = (
 
 
 def load_env_file(path: Path) -> None:
-    """Load KEY=VALUE lines into os.environ. Existing variables win."""
+    """Load the credential variables from KEY=VALUE lines. Existing variables win.
+
+    Other keys are ignored: a .env in an untrusted folder must not be able to set
+    e.g. HTTPS_PROXY or SSL_CERT_FILE and redirect the credentials elsewhere.
+    """
+    allowed = set(CLIENT_ID_VARS) | set(SECRET_VARS)
     for line in path.read_text().splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.removeprefix("export ").split("=", 1)
+        key = key.strip()
+        if key not in allowed:
+            continue
         value = value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
             value = value[1:-1]
-        os.environ.setdefault(key.strip(), value)
+        os.environ.setdefault(key, value)
 
 
 def _first_env(names: tuple[str, ...]) -> str | None:
